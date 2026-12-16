@@ -148,6 +148,8 @@ python3 limgraph/__main__.py stats
 python3 limgraph/__main__.py rebuild
 ```
 
+Document search with the same floor — `scripts/lim-docs "<query>" [-c <collection>] [-n 5] [--json]`: qmd candidates (BM25) scored by the local reranker, everything below the document floor dropped, retired notes shown separately and never counted as a hit. The script loads `limgraph` from the plugin root, so keep it at `scripts/` of the plugin; the search tool is `qmd` (`LIM_QMD_CLI` overrides the command).
+
 ## Review gate
 
 `python3 limgraph/review.py <command>` — the registry "which file, with which sha256, seen by whom" in
