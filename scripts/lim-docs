@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""lim-docs — document search with a relevance floor and note status: the same code as the working recall
+and the measurement use (limgraph/relevance.py and limgraph/docs.py).
+
+    lim-docs '<query>' [-c <collection>] [-n <5>] [--json]
+
+Candidates come from qmd search (BM25, --format json): the stemmed query expression (the core.py stemmer,
+"memory" → "memor*") in every collection, then every stem separately in the first one, in native order, up to
+20 — the same as the measurement's qmd channel. By default the collections are archive-notes and obsidian; -c
+sets others (repeatable). Every candidate is scored by the local reranker (query — the query text; document —
+title plus the first 600 characters, as in the measurement); candidates below the document floor of the common
+configuration (relevance.json in the lim-graph home, 0.30 by default) are dropped, the first n survivors stay
+in native order — the next one takes the freed place.
+
+The status of a note is a separate property, not relevance: a note with the marker "Status: retired" in its
+title and first 600 characters (or lying under a removed/ folder) never enters the results and never makes a
+"found" — it is shown in the section "Retired notes (not counted as a hit)"; a note "Status: candidate" stays
+in the results with the mark "candidate, not confirmed". The markers are the same as in the recall; their lists
+are set in the same relevance.json (keys retired and candidate — regular expressions, case-insensitive).
+
+Output without --json: title, collection and path, relevance score; when nothing survived —
+"NOTHING FOUND (below the floor <value>: <count>)". With --json — an object {query, status, floor, candidates,
+results: [{path, collection, title, relevance, status?}], retired: [{path, collection, title, relevance}], warning}.
+Exit codes: 0 — done (including "NOTHING FOUND"); 2 — qmd unavailable or failed, or an empty query, or -n below
+1; 3 — reranker or qmd index unavailable: output without the cut, marked "filter unavailable".
+The qmd index is opened read-only. Standard library only; limgraph is loaded from the plugin root.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import sys
+from pathlib import Path
+
+PLUGIN = Path(__file__).resolve().parent.parent   # the plugin root: the same limgraph.docs and limgraph.relevance as the recall
+DEFAULT_COLLECTIONS = ("archive-notes", "obsidian")
+MARK_CANDIDATE = " — candidate, not confirmed"
+RETIRED_HEAD = "Retired notes (not counted as a hit):"
+OK, QMD_DOWN, FILTER_DOWN = 0, 2, 3
+
+if str(PLUGIN) not in sys.path:              # the plugin package: the same limgraph.docs and limgraph.relevance as the recall
+    sys.path.insert(0, str(PLUGIN))
+from limgraph import docs as doclib, relevance  # noqa: E402
+
+
+def item(path: str, title: str, score) -> dict:
+    return {"path": path, "collection": path.partition("/")[0], "title": title, "relevance": score}
+
+
+def search(cli: list, query: str, collections: tuple, n: int, flt) -> dict:
+    """The whole path: BM25 candidates (limgraph.docs.candidates) → the reranker floor → the status of every survivor
+    (relevance.split_status) → the top-n. Returns {status, floor, candidates, results, retired, warning}."""
+    pool = doclib.candidates(cli, query, collections)
+    out = {"status": None, "floor": flt.floors.get("qmd"), "candidates": len(pool), "results": [], "retired": [], "warning": None}
+    try:
+        texts = doclib.texts(pool)
+    except doclib.IndexUnavailable as e:
+        out.update(status="unavailable", warning=f"filter unavailable ({e}) — output without the cut, in native order")
+        out["results"] = [item(p, pool[p], None) for p in list(pool)[:n]]
+        return out
+    titles = {p: (t or texts[p].partition("\n")[0]) for p, t in pool.items()}   # the title of the hit, else of the index
+    res = flt.apply(query, {"seeds": [], "results": list(pool)}, lambda _: "doc", texts.get, {"seeds": 0, "results": n, "sessions": 0})
+    out.update(status=res["status"], warning=res["warning"])
+    if res["status"] == "unavailable":                     # the native cut, nothing dropped, relevance None
+        out["warning"] = "filter unavailable: " + res["warning"]
+    kept, retired, statuses = relevance.split_status(res["results"], texts.get, lambda p: p, flt.markers)
+    out["results"] = [dict(item(p, titles[p], res["relevance"].get(p)), **({"status": statuses[p]} if p in statuses else {})) for p in kept]
+    out["retired"] = [item(p, titles[p], res["relevance"].get(p)) for p in retired]
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="lim-docs", description="Document search with a relevance floor.",
+                                epilog="Exit codes: 0 — done (including \"NOTHING FOUND\"); 2 — qmd unavailable or failed, "
+                                       "an empty query or -n below 1; 3 — reranker or qmd index unavailable (output without the cut).",
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("query", help="query text")
+    ap.add_argument("-c", "--collection", action="append", metavar="COLLECTION",
+                    help="qmd collection (default %s; repeatable)" % " and ".join(DEFAULT_COLLECTIONS))
+    ap.add_argument("-n", type=int, default=5, metavar="N", help="how many documents to show (default 5)")
+    ap.add_argument("--json", action="store_true", help="print a JSON object instead of text")
+    a = ap.parse_args(argv)
+    if not a.query.strip():
+        print("lim-docs: empty query", file=sys.stderr)
+        return QMD_DOWN
+    if a.n < 1:
+        print("lim-docs: -n must be at least 1", file=sys.stderr)
+        return QMD_DOWN
+    try:
+        res = search(shlex.split(os.environ.get("LIM_QMD_CLI") or "qmd"), a.query, tuple(a.collection or DEFAULT_COLLECTIONS),
+                     a.n, relevance.RelevanceFilter())
+    except (doclib.QmdUnavailable, OSError) as e:
+        print(f"lim-docs: {e}", file=sys.stderr)
+        return QMD_DOWN
+    if a.json:
+        print(json.dumps(dict(query=a.query, **res), ensure_ascii=False, indent=1))
+    else:
+        def line(i: int, r: dict, mark: str = "") -> str:
+            score = "relevance —" if r["relevance"] is None else f"relevance {r['relevance']:.2f}"
+            return f"{i}. {r['title'] or r['path']}{mark}\n   {r['path']} · {score}"
+
+        for i, r in enumerate(res["results"], 1):
+            print(line(i, r, MARK_CANDIDATE if r.get("status") else ""))
+        if not res["results"]:
+            if res["retired"]:
+                print(f"NOTHING FOUND (above the floor only retired notes: {len(res['retired'])}; candidates {res['candidates']})")
+            elif res["candidates"]:
+                print(f"NOTHING FOUND (below the floor {res['floor']:.2f}: {res['candidates']})")
+            else:
+                print("NOTHING FOUND (qmd returned no candidates)")
+        if res["retired"]:
+            print("\n" + RETIRED_HEAD)
+            for i, r in enumerate(res["retired"], 1):
+                print(line(i, r))
+        if res["warning"]:
+            print(f"WARNING: {res['warning']}")
+        elif res["status"] == "off":
+            print("WARNING: the floor is off in relevance.json — output without the cut")
+    return FILTER_DOWN if res["status"] == "unavailable" else OK
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
