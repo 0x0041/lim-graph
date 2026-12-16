@@ -1,0 +1,3 @@
+# id	question	expectation (note:<stem> | fact:<id> | doc:<coll/path>;)	comment	type
+# One question per line: id, question, expectation, comment, type (fact | temporal | updated | preference | decision | environment).
+# A comment containing "known miss" takes the question out of the tally. The set is the data of the memory it measures: write your own.

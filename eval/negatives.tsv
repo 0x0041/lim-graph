@@ -1,0 +1,3 @@
+# id	question	forbidden (;-separated, may be empty)	comment	no-answer
+# Questions about what the memory does not hold: id, question, forbidden records (may be empty), comment, no-answer.
+# A comment with "greeting" or "farewell" marks a greeting probe of the doctor. The norm: false = 0. The set is the data of the memory it measures: write your own.
