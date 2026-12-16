@@ -105,7 +105,7 @@ def cfg_get(cfg, *keys, default=None):
 FAKE_INTEGRITY = '''import os, sys
 code = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "exit.code")).read().strip()
 print({"0": "verify: OK", "1": "MODIFIED     /demo/modified.py\\nNEW          /demo/new.py",
-       {"2": "NO MANIFEST  /demo/manifest.sha256"}.get(code, "unexpected"))
+       "2": "NO MANIFEST  /demo/manifest.sha256"}.get(code, "unexpected"))
 sys.exit(int(code))
 '''
 JOBS_UP = '#!/bin/sh\necho "memory-backup: running"\necho "memory-qmd: running"\necho "no pause"\n'
@@ -286,7 +286,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("# Memory doctor", p.stdout)
         self.assertIn("exit code: **0**", p.stdout)
         self.assertIn("not checked", p.stdout)
-        nums = re.findall(r"^(\d+)\. ", p.stdout, re.M)         # every section has a number of its own
+        nums = re.findall(r"^### (\d+)\. ", p.stdout, re.M)         # every section has a number of its own
         self.assertEqual(nums, [str(i) for i in range(1, len(doctor.LAYERS) + 1)])
         self.assertEqual(len(set(nums)), len(nums))
 
