@@ -327,11 +327,11 @@ class Gate(unittest.TestCase):
 
     def test_measurement_baseline_is_data_not_code(self):
         self.put(BASELINE, '{"questions": 25, "false_positives": ["x1"], "misses": {"assoc_seeds": ["q2"]}, '
-                          '"replay_misses": [], "history": []}\n')
+                           '"replay_misses": [], "history": []}\n')
         self.assertEqual(self.gate("adopt", "--note", "initial state")[0], 0)
         self.gate("begin")
         self.put(BASELINE, '{"questions": 24, "false_positives": ["x1", "x5"], "misses": {"assoc_seeds": ["q2", "q9"]}, '
-                          '"replay_misses": [79], "history": [{"code": 1}]}\n')
+                           '"replay_misses": [79], "history": [{"code": 1}]}\n')
         code, out = self.gate("status")
         self.assertEqual(code, 0, out)                      # data: a warning, not an unreviewed edit
         self.assertIn("the measurement reference changed", out)
