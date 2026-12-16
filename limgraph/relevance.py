@@ -234,7 +234,7 @@ def select(pools: dict, kind_of, scores: dict | None, floors: dict, caps: dict) 
     A session of either pool goes to the separate list \"sessions\" (seeds first, then graph neighbours) and
     never returns to seeds or results. ``scores``: node → reranker score; None means the reranker is
     unavailable and nothing is dropped. ``caps``: {\"seeds\": n, \"results\": n, \"sessions\": n}.
-    Returns {\"seeds\": [...], \"results\": [...], \"sessions\": [...],"""
+    Returns {\"seeds\": [...], \"results\": [...], \"sessions\": [...]}."""
     content = {"seeds": [], "results": []}
     sessions: list[str] = []
     seen: set[str] = set()
