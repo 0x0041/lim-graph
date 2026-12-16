@@ -1,0 +1,111 @@
+"""Hermes plugin: associative memory tools over the memory stores of the assistant (see README.md)."""
+from __future__ import annotations
+
+import json
+
+from .limgraph import VERSION
+from .limgraph.core import RELATIONS, Service, render_recall
+
+_TOOLSET = "lim-graph"
+_svc: Service | None = None
+
+# Every setting of limgraph.core.DEFAULTS is read from the plugin settings (plugins.entries.lim-graph.settings.<key>).
+_SETTINGS = ("embedding_url", "embedding_model", "knn_top", "knn_min_cos", "doc_entities_top",
+             "session_entities_top", "entity_doc_top", "hub_degree", "ppr_damping", "ppr_iters", "auto_rebuild",
+             "rebuild_cooldown_sec", "qmd_cli", "doc_groups", "doc_collections", "note_collection",
+             "graph_db", "facts_db", "state_db", "qmd_index", "qmd_config")
+
+
+def _service(ctx) -> Service:
+    global _svc
+    if _svc is None:
+        _svc = Service(settings={k: ctx.get_config(k) for k in _SETTINGS})
+    return _svc
+
+
+def _obj(props: dict, required: list[str], description: str) -> dict:
+    return {"name": "", "description": description,
+            "parameters": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}
+
+
+_NODE = {"type": "string", "description": "Node reference: fact#12, entity:Name, doc:<collection>/<path>, session:<id>."}
+
+_RECALL = _obj({
+    "query": {"type": "string", "description": "Question or topic in any wording."},
+    "limit": {"type": "integer", "description": "Max associated items beyond the direct hits (default 8)."},
+    "depth": {"type": "integer", "description": "Hops to walk from the hits, 1-4 (default 3)."},
+    "kinds": {"type": "array", "items": {"type": "string", "enum": ["fact", "entity", "doc", "session"]},
+              "description": "Which kinds to return (default all)."},
+}, ["query"], "Associative recall over the memory: starts from facts, documents and sessions that match the query and spreads "
+   "through shared entities, meaning-neighbours and explicit links. Use for 'what is connected with X', 'how was X done', "
+   "when plain recall is sparse, or to see why things are related. Returns each item with the path that led to it.")
+
+_NEIGHBORS = _obj({"node": _NODE, "limit": {"type": "integer", "description": "Default 20."},
+                   "relation": {"type": "string", "description": "Only this relation: ent, knn, mention or an explicit one."}},
+                  ["node"], "List what a memory node is connected to: facts about an entity, documents and sessions mentioning it, "
+                  "similar facts, explicit links.")
+
+_LINK = _obj({"src": _NODE, "dst": _NODE,
+              "relation": {"type": "string", "enum": list(RELATIONS), "description": "used_for, depends_on, part_of, alternative_to, caused_by, learned_from, same_as, related_to."},
+              "note": {"type": "string", "description": "Optional one-line reason or condition."},
+              "origin": {"type": "string", "enum": ["said", "confirmed", "inferred"], "description": "Default inferred."}},
+             ["src", "dst", "relation"], "Write an explicit typed link between two memory nodes (fact, entity, document, session). "
+             "Use when the user states a relation or the assistant has verified one; this is the only part of the graph that is not rebuilt automatically.")
+
+_UNLINK = _obj({"link_id": {"type": "integer", "description": "Id from assoc_link or assoc_stats."},
+                "src": _NODE, "dst": _NODE, "relation": {"type": "string"}},
+               [], "Remove an explicit link by id, or by src, dst and relation.")
+
+_REBUILD = _obj({}, [], "Rebuild the associative graph from the source stores now (facts, qmd documents, session transcripts, explicit links).")
+
+_STATS = _obj({}, [], "Graph state: node and edge counts, build time, staleness, explicit links, hub entities.")
+
+
+def _recall(args, **kwargs):
+    svc = _svc
+    kinds = args.get("kinds") or None
+    return render_recall(svc.recall(args.get("query", ""), limit=int(args.get("limit") or 8),
+                                    depth=int(args.get("depth") or 3), kinds=kinds), svc)
+
+
+def _neighbors(args, **kwargs):
+    svc = _svc
+    return json.dumps(svc.neighbors(args.get("node", ""), limit=int(args.get("limit") or 20), relation=args.get("relation")),
+                      ensure_ascii=False)
+
+
+def _link(args, **kwargs):
+    return json.dumps(_svc.link(args.get("src", ""), args.get("dst", ""), args.get("relation", ""),
+                                note=args.get("note", ""), origin=args.get("origin", "inferred")), ensure_ascii=False)
+
+
+def _unlink(args, **kwargs):
+    lid = args.get("link_id")
+    return json.dumps(_svc.unlink(link_id=int(lid) if lid is not None else None, src=args.get("src", ""),
+                                  dst=args.get("dst", ""), relation=args.get("relation", "")), ensure_ascii=False)
+
+
+def _rebuild(args, **kwargs):
+    return json.dumps(_svc.rebuild(), ensure_ascii=False)
+
+
+def _stats(args, **kwargs):
+    return json.dumps(_svc.stats(), ensure_ascii=False)
+
+
+def register(ctx) -> None:
+    svc = _service(ctx)
+    for name, schema, handler, desc in (
+        ("assoc_recall", _RECALL, _recall, "Associative recall over memory"),
+        ("assoc_neighbors", _NEIGHBORS, _neighbors, "Neighbours of a memory node"),
+        ("assoc_link", _LINK, _link, "Write an explicit typed link"),
+        ("assoc_unlink", _UNLINK, _unlink, "Remove an explicit link"),
+        ("assoc_rebuild", _REBUILD, _rebuild, "Rebuild the associative graph"),
+        ("assoc_stats", _STATS, _stats, "Graph state"),
+    ):
+        s = dict(schema, name=name)
+        ctx.register_tool(name=name, toolset=_TOOLSET, schema=s, handler=handler, description=desc)
+    return svc
+
+
+__all__ = ["register", "VERSION"]

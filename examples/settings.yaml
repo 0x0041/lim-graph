@@ -1,0 +1,41 @@
+# Example of the plugin settings (stub values). Apply a key with
+#   hermes config set plugins.entries.lim-graph.settings.<key> <value>
+# or merge the block under plugins.entries.lim-graph.settings of the Hermes config.
+# The defaults live in limgraph/core.py (DEFAULTS); every key is optional.
+settings:
+  # the meaning seeds: an OpenAI-compatible embeddings endpoint
+  embedding_url: "http://127.0.0.1:11434/v1/embeddings"
+  embedding_model: "embeddinggemma"
+  # the vector neighbours of a fact
+  knn_top: 4
+  knn_min_cos: 0.58
+  # mentions per node and the hub-side cap
+  doc_entities_top: 12
+  session_entities_top: 12
+  entity_doc_top: 12
+  # the walk
+  hub_degree: 40
+  ppr_damping: 0.85
+  ppr_iters: 30
+  # the background rebuild
+  auto_rebuild: true
+  rebuild_cooldown_sec: 300
+  # the qmd command
+  qmd_cli: "qmd"
+  # the document channel: qmd collections in the order of priority —
+  # [collection, weight of the first hit, weight of the last hit, hits to ask for]; short notes before long journals
+  doc_groups:
+    - ["notes", 0.6, 0.45, 5]
+    - ["journals", 0.5, 0.35, 3]
+  # the collections of the qmd channel of the measurement
+  doc_collections: ["notes"]
+  # the collection where the note:<stem> expectations of the eval set live (a note is <collection>/<stem>.md)
+  note_collection: "notes"
+  # the store paths: an empty value means the default under HERMES_HOME —
+  # graph: <home>/lim-graph/graph.db, facts: <home>/memory_store.db, sessions: <home>/state.db,
+  # qmd index: $XDG_CACHE_HOME/qmd/index.sqlite, qmd config: $XDG_CONFIG_HOME/qmd/index.yml
+  graph_db: ""
+  facts_db: ""
+  state_db: ""
+  qmd_index: ""
+  qmd_config: "/path/to/qmd/index.yml"

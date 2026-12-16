@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "endpoint": "http://127.0.0.1:8188/v1/rerank",
+  "seeds": 0.02,
+  "graph": 0.03,
+  "qmd": 0.30,
+  "sessions": 0.30,
+  "retired": ["Status:\\s*(no longer (valid|applies|holds)|retired|removed|canceled|cancelled|withdrawn|revoked)"],
+  "candidate": ["Status:\\s*(candidate|unconfirmed|not confirmed|provisional)"]
+}
