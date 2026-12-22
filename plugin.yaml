@@ -1,8 +1,8 @@
 name: lim-graph
 label: Associative Memory Graph
 kind: standalone
-version: "0.1.0"
-description: "Associative memory for a Hermes Agent assistant: a derived graph over the holographic fact store, the qmd document index and Hermes session transcripts, plus explicit typed links. Personalised PageRank answers 'what is connected with X and why' with the path that led to each item."
+version: "0.2.0"
+description: "Associative memory for a Hermes Agent assistant: a derived graph over the holographic fact store, the qmd document index and Hermes session transcripts, plus explicit typed links; questions are routed by type and the output is filtered by a reranker. Cloud services are off until the setting 'cloud' is turned on. Personalised PageRank answers 'what is connected with X and why' with the path that led to each item."
 author: "Lim Stack contributors"
 requires_hermes: ">=0.23.0"
 provides_tools:

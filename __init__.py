@@ -3,17 +3,14 @@ from __future__ import annotations
 
 import json
 
-from .limgraph import VERSION
-from .limgraph.core import RELATIONS, Service, render_recall
+from .limgraph import VERSION, embed_proxy
+from .limgraph.core import DEFAULTS, RELATIONS, Service, render_recall, _is_off
+from .limgraph.secrets import api_key, cloud_allowed
 
 _TOOLSET = "lim-graph"
 _svc: Service | None = None
-
 # Every setting of limgraph.core.DEFAULTS is read from the plugin settings (plugins.entries.lim-graph.settings.<key>).
-_SETTINGS = ("embedding_url", "embedding_model", "knn_top", "knn_min_cos", "doc_entities_top",
-             "session_entities_top", "entity_doc_top", "hub_degree", "ppr_damping", "ppr_iters", "auto_rebuild",
-             "rebuild_cooldown_sec", "qmd_cli", "doc_groups", "doc_collections", "note_collection",
-             "graph_db", "facts_db", "state_db", "qmd_index", "qmd_config")
+_SETTINGS = tuple(DEFAULTS)
 
 
 def _service(ctx) -> Service:
@@ -105,7 +102,25 @@ def register(ctx) -> None:
     ):
         s = dict(schema, name=name)
         ctx.register_tool(name=name, toolset=_TOOLSET, schema=s, handler=handler, description=desc)
+    _start_embed_proxy(ctx, svc)
     return svc
+
+
+def _start_embed_proxy(ctx, svc) -> bool:
+    """The adapter of the embeddings for qmd (``limgraph/embed_proxy.py``): 127.0.0.1:<``embed_proxy_port``> (8199 by
+    default), a daemon thread from here, stopped on unload. It is started only when the cloud is allowed (the
+    setting ``cloud``), the key of ``api_key_env`` is known and the setting ``embed_proxy`` does not say «no»: without the key it could answer nothing but an error, so no port is taken.
+    ``embed_proxy_concurrency`` — the upstream calls at once, ``embed_provider_order`` — the provider behind the router. A
+    busy port is one note in the log — the plugin keeps working."""
+    key_name, cloud = str(svc.s.get("api_key_env") or ""), svc.s.get("cloud")
+    if not cloud_allowed(cloud) or _is_off(svc.s.get("embed_proxy")) or not api_key(key_name, cloud).strip():
+        return False
+    started = embed_proxy.start(svc.s.get("embed_proxy_port"), key_name=key_name, max_inflight=svc.s.get("embed_proxy_concurrency"),
+                                provider_order=svc.s.get("embed_provider_order"), cloud=cloud)
+    on_unload = getattr(ctx, "on_unload", None)      # the unload hook of Hermes; without it the thread ends with the process
+    if callable(on_unload):
+        on_unload(embed_proxy.stop)
+    return started
 
 
 __all__ = ["register", "VERSION"]
