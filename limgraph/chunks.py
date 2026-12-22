@@ -724,7 +724,7 @@ def _unquote(v: str) -> str:
     v = v.strip()
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
         inner = v[1:-1]
-        return inner.replace('\\"', "\"").replace("''", "'") if v[0] == "\"" else inner.replace("''", "'")
+        return inner.replace('\"', "\"").replace("''", "'") if v[0] == "\"" else inner.replace("''", "'")
     return v
 
 
