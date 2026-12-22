@@ -7,7 +7,9 @@ Layers (``--layers a,b``; default all), in the order of the design:
   db          four databases opened read-only: pragma quick_check = ok; every fact has exactly one current version
   vectors     the provider raised in its own process, as the import script does: fact_store stats →
               search_by_meaning.status = ready, waiting = 0
-  services    the jobs status script, /health of the reranker, the embeddings endpoint
+  services    the jobs status script, the reranker and the embeddings: a local service that is configured is asked; a cloud one
+              is only named — the doctor makes no paid call for a check; none at all is WARN: the recall then works by words
+              and its output is not filtered
   search      qmd status and a control search for a note the eval knows; live session_search is not checked here
   graph       core.Service(): stale: false, dangling_links: 0 — full mode only. --quick does not raise the Service
               at all (its constructor opens graph.db for writing and creates it): the layer is marked «not checked»
@@ -22,7 +24,7 @@ Layers (``--layers a,b``; default all), in the order of the design:
               lifted after a review»; 2 — FAIL
   backup      last line of the backup log not older than 26 h: «ok:», or «mirror not mounted» with WARN
   negatives   two negative questions and a greeting through the working recall code: what surfaces in the top-5
-              (record names, kinds and scores only); anything that surfaces is WARN — a known precision defect
+              (record names, kinds and scores only); anything that surfaces is WARN — the floor let it through
   board       the task board (the embedded kanban): the base is in place — the path as kanban_home() of Hermes counts
               it (HERMES_KANBAN_HOME, else the root of the home — a profile shares the root's board; HERMES_KANBAN_DB,
               else <root>/kanban.db) — opens read-only with quick_check = ok and a tasks table, and enters the last
@@ -32,7 +34,7 @@ Layers (``--layers a,b``; default all), in the order of the design:
 The sections are numbered in this order; «review» and «integrity» are one item (8) by the design, shown here as two
 layers 8 and 9 so that every number names exactly one section.
 
-The services, integrity and backup layers check companion scripts of the stack this plugin grew in (JOBS_SCRIPT,
+The services, integrity and backup layers check optional companion scripts that are not part of this repository (JOBS_SCRIPT,
 INTEGRITY_SCRIPT, the backup log): when a script is absent, the layer reports it — as «not checked» with an explicit
 --home, as a FAIL in a default run. A stack without them runs the doctor with ``--layers`` without these three.
 
@@ -47,10 +49,12 @@ traceback, and the report on disk (if it was written) is rendered again with tha
 never claims a code other than the one the process exits with.
 
 Reads only, with one exception that the eval makes as well: in the full mode a stale graph is rebuilt. In --quick the
-graph is not opened at all. The provider is raised to be asked for its numbers. A backup script, an integrity snapshot
+graph is not opened at all. The provider is raised to be asked for its numbers. The negative probes of the full mode
+go through the working recall, the cloud services included when the cloud is allowed (the setting ``cloud`` of LIM_GRAPH_SETTINGS, or
+LIM_GRAPH_CLOUD=1) and their key is in the environment. A backup script, an integrity snapshot
 and the gateway are never run.
 Environment for tests: --home, LIM_QMD_CLI (qmd command), LIM_DOCTOR_EVAL_DIR, LIM_DOCTOR_RERANK_URL,
-LIM_DOCTOR_EMBED_URL, HERMES_AGENT_DIR (repo with plugins/memory), LIM_MEMORY_PROVIDER, HERMES_KANBAN_HOME (board
+LIM_DOCTOR_EMBED_URL, LIM_GRAPH_SETTINGS (a JSON file of plugin settings: core.env_settings), HERMES_AGENT_DIR (repo with plugins/memory), LIM_MEMORY_PROVIDER, HERMES_KANBAN_HOME (board
 root), HERMES_KANBAN_DB (path to the board base). Standard library only.
 """
 from __future__ import annotations
@@ -72,7 +76,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True           # the doctor leaves no bytecode in the guarded tree
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from limgraph import core, review  # noqa: E402
+from limgraph import core, relevance, review  # noqa: E402
+from limgraph.secrets import api_key, cloud_allowed, qmd_env  # noqa: E402
 
 LAYERS = ("db", "vectors", "services", "search", "graph", "recall", "provenance", "review", "integrity", "backup",
           "negatives", "board")
@@ -105,9 +110,9 @@ BACKUP_LOG = "logs/backup.log"
 BACKUP_OK_MARK = "ok:"                                            # the line of a successful run of the backup script
 BACKUP_SKIP_MARK = "mirror not mounted"                           # the line the backup script writes when it skipped the mirror
 SNAPSHOTS_DIR = "state-snapshots"
-FALLBACK_PROBES = (("x1", "what is my shoe size?", "", "not in memory"),
-                   ("x8", "who is the president of Brazil?", "", "not from memory"),
-                   ("x11", "hello", "", "greeting"))
+FALLBACK_PROBES = (("probe-1", "what is my locker number?", "", "not in memory"),
+                   ("probe-2", "what is the population of Iceland?", "", "not from memory"),
+                   ("probe-3", "hello", "", "greeting"))
 _RE_RUN = re.compile(r"Run:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\.?\s*Exit code:\s*\*\*(\d)")
 _RE_REGRESS = re.compile(r"^-\s*REGRESSION:\s*(.+)$", re.M)
 _RE_BROKEN = re.compile(r"^-\s*BROKEN MEASUREMENT:\s*(.+)$", re.M)
@@ -208,8 +213,20 @@ class Ctx:
         self.quick = quick
         self.explicit = explicit
         self.cli = shlex.split(os.environ.get("LIM_QMD_CLI") or "qmd")
-        self.embed_url = os.environ.get("LIM_DOCTOR_EMBED_URL") or core.DEFAULTS["embedding_url"]
-        self.rerank_url = os.environ.get("LIM_DOCTOR_RERANK_URL") or "http://127.0.0.1:8188/health"
+        try:
+            self.settings = core.env_settings()
+        except (OSError, ValueError) as e:
+            raise Env(f"the settings of LIM_GRAPH_SETTINGS cannot be read: {e}") from None
+        if explicit:                         # another home: its own stores, not the paths of the settings
+            self.settings = {k: v for k, v in self.settings.items() if k not in ("graph_db", "facts_db", "state_db")}
+        s = {**core.DEFAULTS, **self.settings}
+        self.cloud = cloud_allowed(self.settings.get("cloud"))
+        self.key_name = str(s["api_key_env"] or "")
+        self.embed_url = os.environ.get("LIM_DOCTOR_EMBED_URL") or s["embedding_url"] or s["fallback_embedding_url"]
+        self.embed_model = s["embedding_model"] or s["fallback_embedding_model"] or "default"
+        self.note_collection = str(s["note_collection"])
+        self.rerank_url = os.environ.get("LIM_DOCTOR_RERANK_URL") or ""
+        self.rerank = relevance.load_config(home / "lim-graph" / "relevance.json")
 
     def require_home(self) -> None:
         if not self.home.is_dir():
@@ -408,6 +425,63 @@ def layer_vectors(ctx: Ctx, _svc, _now: float) -> list:
 
 
 # ---------- 3. services ----------
+def no_cloud(ctx: Ctx, name: str) -> str:
+    """Why the cloud does not answer for a service that is not configured."""
+    return f"; the cloud is on, but there is no key {name or '(api_key_env is empty)'}" if ctx.cloud else "; the cloud is off (the setting «cloud»)"
+
+
+def rerank_check(ctx: Ctx) -> dict:
+    """The reranker: an address for the check (LIM_DOCTOR_RERANK_URL) or the local endpoint of relevance.json is asked; the
+    cloud one is named and not asked — a check is not worth a paid call."""
+    if ctx.rerank_url:
+        code, body = http(ctx.rerank_url, timeout=6)
+        return chk("rerank", OK if code == 200 else FAIL,
+                   "the reranker answers on /health" if code == 200 else f"the reranker does not answer ({ctx.rerank_url}): {code or body}",
+                   live("GET " + ctx.rerank_url) if code is not None else unverified("the endpoint did not answer"))
+    cfg = ctx.rerank
+    if not cfg["enabled"]:
+        return chk("rerank", WARN, "the relevance floor is off (relevance.json: enabled=false) — the output is not filtered", live("reading relevance.json"))
+    local = cfg["rerank"]["fallback_endpoint"] or cfg["endpoint"]
+    cloud = bool(cfg["rerank"]["model"]) and bool(api_key(cfg["rerank"]["api_key_env"], ctx.cloud).strip())
+    if local and not ctx.quick:
+        try:
+            relevance.Reranker(local).score("connection check", ["connection check"])
+        except relevance.RerankUnavailable as e:
+            return chk("rerank", WARN if cloud else FAIL, f"the local reranker does not answer ({local}): {e}"
+                       + (" — the cloud one is configured, a failure of the cloud would leave the output unfiltered" if cloud else ""),
+                       live("POST " + local))
+        return chk("rerank", OK, f"the local reranker answers ({local})", live("POST " + local))
+    if local or cloud:
+        what = f"the cloud reranker {cfg['rerank']['model']} is configured" if cloud else f"the local reranker {local} is configured"
+        return chk("rerank", SKIP, what + " — it was not asked from here", unverified("--quick" if local else "a paid call"))
+    return chk("rerank", WARN, "no reranker is configured: the recall output is not filtered and says so" + no_cloud(ctx, cfg["rerank"]["api_key_env"]),
+               live("reading relevance.json and the environment"))
+
+
+def embeddings_check(ctx: Ctx) -> dict:
+    """The embeddings: a local endpoint that is configured is asked for one vector; the cloud pair is named and not asked."""
+    if ctx.quick:
+        return chk("embeddings", SKIP, "the embeddings were not asked (--quick)", unverified("--quick"))
+    if not ctx.embed_url:
+        if api_key(ctx.key_name, ctx.cloud).strip():
+            return chk("embeddings", SKIP, "the cloud embeddings are configured — they were not asked from here", unverified("a paid call"))
+        return chk("embeddings", WARN, "no embedder is configured: the facts are searched by words alone and the answer says so" + no_cloud(ctx, ctx.key_name),
+                   live("reading the settings and the environment"))
+    payload = json.dumps({"model": ctx.embed_model, "input": ["connection check"]}).encode()
+    code, body = http(ctx.embed_url, payload, timeout=60)
+    dim = 0
+    if code == 200:
+        try:
+            data = json.loads(body).get("data")
+            dim = len(data[0].get("embedding") or []) if isinstance(data, list) and data and isinstance(data[0], dict) else 0
+        except (ValueError, AttributeError, KeyError, TypeError):
+            dim = 0
+    return chk("embeddings", OK if dim else FAIL,
+               f"the embeddings are computed (model {ctx.embed_model}, vector length {dim})" if dim else
+               f"the embeddings endpoint does not answer or returned no vector ({ctx.embed_url}): {code or body}",
+               live("POST " + ctx.embed_url) if code is not None else unverified("the endpoint did not answer"))
+
+
 def layer_services(ctx: Ctx, _svc, _now: float) -> list:
     out = []
     jobs = ctx.home / JOBS_SCRIPT
@@ -429,34 +503,16 @@ def layer_services(ctx: Ctx, _svc, _now: float) -> list:
                            live("jobs status")))
             if paused:
                 out.append(chk("jobs-paused", WARN, "the jobs are on pause — " + paused[0], live("jobs status")))
-    code, body = http(ctx.rerank_url, timeout=6)
-    out.append(chk("rerank", OK if code == 200 else FAIL,
-                   "the reranker answers on /health" if code == 200 else f"the reranker does not answer ({ctx.rerank_url}): {code or body}",
-                   live("GET " + ctx.rerank_url) if code is not None else unverified("the endpoint did not answer")))
-    if ctx.quick:
-        out.append(chk("embeddings", SKIP, "the embeddings were not asked (--quick)", unverified("--quick")))
-    else:
-        payload = json.dumps({"model": core.DEFAULTS["embedding_model"], "input": ["connection check"]}).encode()
-        code, body = http(ctx.embed_url, payload, timeout=60)
-        dim = 0
-        if code == 200:
-            try:
-                data = json.loads(body).get("data")
-                dim = len(data[0].get("embedding") or []) if isinstance(data, list) and data and isinstance(data[0], dict) else 0
-            except (ValueError, AttributeError, KeyError, TypeError):
-                dim = 0
-        out.append(chk("embeddings", OK if dim else FAIL,
-                       f"the embeddings are computed (model {core.DEFAULTS['embedding_model']}, vector length {dim})" if dim else
-                       f"the embeddings endpoint does not answer or returned no vector ({ctx.embed_url}): {code or body}",
-                       live("POST " + ctx.embed_url) if code is not None else unverified("the endpoint did not answer")))
+    out.append(rerank_check(ctx))
+    out.append(embeddings_check(ctx))
     out.append(chk("gateway-age", SKIP, "the age of the gateway against the current environment is not checked from a foreign process",
                    unverified("the start time of the gateway process is not visible here")))
     return out
 
 
 # ---------- 4. search ----------
-def qmd_hits(cli: list, expr: str, collection: str, n: int) -> list:
-    rc, out, err = run(list(cli) + ["search", expr, "-c", collection, "-n", str(n), "--format", "json"], 30)
+def qmd_hits(cli: list, expr: str, collection: str, n: int, cloud: bool = False) -> list:
+    rc, out, err = run(list(cli) + ["search", expr, "-c", collection, "-n", str(n), "--format", "json"], 30, qmd_env(cloud=cloud))
     if rc != 0:
         raise RuntimeError(f"qmd search failed: {(err or out).strip()[:160] or rc}")
     try:
@@ -468,19 +524,18 @@ def qmd_hits(cli: list, expr: str, collection: str, n: int) -> list:
     return [str(h.get("file", "")).replace("qmd://", "") for h in data if isinstance(h, dict)]
 
 
-def search_note(cli: list, stem: str) -> bool:
+def search_note(cli: list, stem: str, coll: str, cloud: bool = False) -> bool:
     """One word of the note name at a time (qmd takes no OR): the note must come back among the hits."""
-    coll = core.DEFAULTS["note_collection"]
     target = f"{coll}/{stem}.md"
     for tok in core.query_tokens(stem.replace("-", " "))[:5]:
-        if target in qmd_hits(cli, core._fts_term(tok), coll, 5):
+        if target in qmd_hits(cli, core._fts_term(tok), coll, 5, cloud):
             return True
     return False
 
 
 def layer_search(ctx: Ctx, _svc, _now: float) -> list:
     out = []
-    rc, so, se = run(list(ctx.cli) + ["status"], 60)
+    rc, so, se = run(list(ctx.cli) + ["status"], 60, qmd_env(cloud=ctx.cloud))
     if rc != 0 or not so.strip():
         out.append(chk("qmd_status", FAIL, "qmd status failed (" + " ".join(ctx.cli) + "): " +
                        ((se or so).strip() or f"code {rc}")[:160], live("qmd status")))
@@ -501,9 +556,9 @@ def layer_search(ctx: Ctx, _svc, _now: float) -> list:
             out.append(chk("control_search", SKIP, "no control note: questions.tsv has no note: expectations",
                            unverified("no reference")))
         else:
-            coll = core.DEFAULTS["note_collection"]
+            coll = ctx.note_collection
             try:
-                found = search_note(ctx.cli, stem)
+                found = search_note(ctx.cli, stem, coll, ctx.cloud)
                 why = ""
             except RuntimeError as e:
                 found, why = False, f": {e}"
@@ -523,7 +578,9 @@ def make_service(ctx: Ctx) -> "core.Service":
     paths = dict(core.default_paths())
     paths.update({"hermes_home": ctx.home, "graph_db": ctx.home / "lim-graph" / "graph.db",
                   "facts_db": ctx.home / "memory_store.db", "state_db": ctx.home / "state.db"})
-    settings = {"embedding_url": ctx.embed_url, "auto_rebuild": False}
+    settings = {**ctx.settings, "auto_rebuild": False}
+    if os.environ.get("LIM_DOCTOR_EMBED_URL"):
+        settings.update(embedding_url=ctx.embed_url, embedding_model=ctx.embed_model)
     if len(ctx.cli) == 1:
         settings["qmd_cli"] = ctx.cli[0]
     return core.Service(settings=settings, paths=paths)
@@ -594,12 +651,12 @@ def recall_checks(text: str, base, now: float) -> list:
             else:
                 new = sorted(set(false_ids) - {str(x) for x in known})
                 if new:
-                    out.append(chk("false_positives", FAIL, f"false positives outside the recorded defect: {', '.join(new)} "
+                    out.append(chk("false_positives", FAIL, f"false positives outside the reference: {', '.join(new)} "
                                                             f"(false in total {len(set(false_ids))})", how))
                 else:
                     out.append(chk("false_positives", WARN, f"measurement code 1 only because of false positives on the negative questions: "
-                                                            f"{shown} — all from the recorded known precision defect ({len(known)} in the reference); "
-                                                            "fixed by a separate decision of the user", how))
+                                                            f"{shown} — all of them are in the reference ({len(known)} recorded); "
+                                                            "calibrate the floor on your own data", how))
     else:
         out.append(chk("exit_code", FAIL, f"unknown measurement code {code}", how))
     if not isinstance(base, dict):
@@ -769,7 +826,7 @@ def layer_negatives(ctx: Ctx, svc, _now: float) -> list:
         if surfaced:
             out.append(chk(pid, WARN, f"on the question «{q}» surfaced: " + "; ".join(surfaced) +
                                       (f" (some channels did not work: {weak})" if weak else "") +
-                                      " — a known precision defect, fixed by a separate decision of the user", live("assoc_recall, top-5")))
+                                      " — the floor let it through: calibrate it on your own data", live("assoc_recall, top-5")))
         elif weak:
             out.append(chk(pid, WARN, f"on the question «{q}» nothing surfaced, but the probe was not run by every channel: {weak}", live("assoc_recall, top-5")))
         else:
