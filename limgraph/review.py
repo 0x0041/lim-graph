@@ -46,9 +46,8 @@ from pathlib import Path
 
 CORE_DIRS = ("plugins/lim-graph",)
 # The gate and the doctor are listed by name as well: they stay in the core even if CORE_DIRS shrinks.
-# A companion stack (a journal plugin, a conveyor discipline hook, an outbound gate, backup and jobs scripts,
-# a document search) adds its directories and wrappers here: wrappers are entry points, so an edit of one
-# passes the gate like any other file of the core.
+# An installation with companion plugins or scripts adds their directories and wrappers here: wrappers are entry
+# points, so an edit of one passes the gate like any other file of the core.
 CORE_FILES = ("plugins/lim-graph/limgraph/review.py", "plugins/lim-graph/limgraph/doctor.py")
 SKIP_DIRS = {"__pycache__", ".git"}
 # Written by every measurement run; judged through the code that writes it.
