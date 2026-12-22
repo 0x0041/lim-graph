@@ -234,12 +234,12 @@ class Gate(unittest.TestCase):
         self.assertNotIn("holographic", out)
 
     def test_adopt_note_loads_an_empty_registry(self):
-        code, out = self.gate("adopt", "--note", "initial state 2026-12-12")
+        code, out = self.gate("adopt", "--note", "initial state 2030-01-01")
         self.assertEqual(code, 0, out)
         reg = self.registry()
         self.assertEqual(sorted(e["path"] for e in reg), sorted(CORE))
         self.assertTrue(all(set(e) == {"path", "sha256", "reviewed_at", "reviewer", "verdict"} for e in reg))
-        self.assertTrue(all(e["reviewer"] == "bootstrap" and "loading without a review: initial state 2026-12-12"
+        self.assertTrue(all(e["reviewer"] == "bootstrap" and "loading without a review: initial state 2030-01-01"
                             == e["verdict"] for e in reg))
         same = sha("line one\nline two\n")
         for rel in CORE:
