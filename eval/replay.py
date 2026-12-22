@@ -8,7 +8,7 @@ Turns after which nothing was recorded are a separate report line — how many f
 else's utterance — without a threshold.
 
 The query is the tail of those utterances (MAX_CHARS): token extraction reads a text from its start and
-the embedding model takes 2048 tokens, so a whole session cannot be the query. Utterance text never
+an embedding model takes a limited number of tokens, so a whole session cannot be the query. Utterance text never
 reaches the report: only fact ids and counts do.
 """
 from __future__ import annotations
@@ -45,7 +45,7 @@ def _flag(value) -> bool:
 
 
 def parse_recorded(text):
-    """'2026-12-12 10:25:33[.ffffff]' (also with 'T') → epoch seconds; None when unreadable."""
+    """'2030-01-02 03:04:05[.ffffff]' (also with 'T') → epoch seconds; None when unreadable."""
     try:
         t = time.strptime(str(text).strip().replace("T", " ")[:19], "%Y-%m-%d %H:%M:%S")
     except (ValueError, TypeError):
@@ -65,7 +65,7 @@ def tail(texts) -> str:
 
 
 def load(facts_db, state_db) -> dict:
-    """Read-only: {\"facts\", \"turns\": [Turn], \"alien\": [Alien], \"skipped\": {reason: count}}."""
+    """Read-only: {"facts", "turns": [Turn], "alien": [Alien], "skipped": {reason: count}}."""
     f, s = _ro(facts_db), _ro(state_db)
     if f is None:
         raise ReplayError(f"the fact base did not open: {facts_db}")
