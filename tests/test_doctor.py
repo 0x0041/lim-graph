@@ -32,10 +32,10 @@ sys.dont_write_bytecode = True
 from limgraph import core, doctor, review  # noqa: E402
 
 FACT = "The user grows basil on the balcony because it needs little care"
-SHOE = "The user's shoe size is forty-three"
+LOCKER = "The user's locker number is twelve"
 NOTE = "control-note-about-the-beta-test"
-NEGATIVES = ("x1\twhat is my shoe size?\t\tnot in memory\tno-answer\n"
-             "x2\twhere did we go on vacation five years ago?\t\tno personal history in memory\tno-answer\n"
+NEGATIVES = ("x1\twhat is my locker number?\t\tnot in memory\tno-answer\n"
+             "x2\twhich bus did I take last Tuesday?\t\tno personal history in memory\tno-answer\n"
              "x11\thello\t\tgreeting\tno-answer\n")
 JOURNAL_LINE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} code=[012] fail=\S* warn=\S*$")
 NOTES = core.DEFAULTS["note_collection"]
@@ -146,7 +146,7 @@ def add_fact(home: Path, text: str, fact_id: int) -> None:
     c = sqlite3.connect(home / "memory_store.db")
     c.execute("insert into facts (fact_id, content, category) values (?, ?, 'user_pref')", (fact_id, text))
     c.execute("insert into fact_versions (version_id, fact_id, seq, content, status, recorded_at, recorded_on, src_origin) "
-              "values (?, ?, 1, ?, 'current', '2026-12-01 10:00:00', '2026-12-01', 'said')", (fact_id, fact_id, text))
+              "values (?, ?, 1, ?, 'current', '2024-12-01 10:00:00', '2024-12-01', 'said')", (fact_id, fact_id, text))
     c.execute("insert into facts_fts (rowid, content) values (?, ?)", (fact_id, text))
     c.commit()
     c.close()
@@ -182,7 +182,7 @@ def make_home(home: Path, facts=(FACT,), orphan=False, integrity=0) -> Path:
     for i, text in enumerate(facts, 1):
         store.execute("insert into facts (fact_id, content, category) values (?, ?, 'user_pref')", (i, text))
         store.execute("insert into fact_versions (version_id, fact_id, seq, content, status, recorded_at, recorded_on, src_origin) "
-                      "values (?, ?, 1, ?, 'current', '2026-12-01 10:00:00', '2026-12-01', 'said')", (i, i, text))
+                      "values (?, ?, 1, ?, 'current', '2024-12-01 10:00:00', '2024-12-01', 'said')", (i, i, text))
         store.execute("insert into facts_fts (rowid, content) values (?, ?)", (i, text))
     if orphan:
         store.execute("insert into facts (fact_id, content, category) values (?, 'A fact without a version', 'general')", (len(facts) + 1,))
@@ -203,7 +203,7 @@ def make_home(home: Path, facts=(FACT,), orphan=False, integrity=0) -> Path:
     for rel in CORE_STUBS:
         put(home, rel, "# a stub of a core file\n")
     put(home, doctor.BACKUP_LOG, time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - 600)) +
-        " ok: snapshot 20261212-103033 checked on the mirror\n")
+        " ok: snapshot 20300101-000000 checked on the mirror\n")
     snap = home / doctor.SNAPSHOTS_DIR / time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 600))
     snap.mkdir(parents=True)
     shutil.copy2(make_board(home / "kanban.db"), snap / "kanban.db")      # the board base and its copy in the snapshot
@@ -323,7 +323,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("the report and the reference differ", self.checks(data, "recall")["baseline"]["text"])
         write_eval(self.home)
         base = json.loads((self.home / "eval" / "baseline.json").read_text(encoding="utf-8"))
-        base["last"]["at"] = "2026-12-01 00:00:00"
+        base["last"]["at"] = "2024-12-01 00:00:00"
         put(self.home, "eval/baseline.json", json.dumps(base))        # another time in the baseline: the same
         self.assertIn("recall:baseline", self.doctor("--layers", "recall")[1]["fail"])
         write_eval(self.home)                                          # consistent again: green
@@ -356,7 +356,7 @@ class Doctor(unittest.TestCase):
         line = (self.home / "logs" / "doctor.log").read_text(encoding="utf-8").splitlines()[-1]
         self.assertRegex(line, JOURNAL_LINE)
         self.assertTrue(line.endswith("code=0 fail=- warn=-"), line)
-        add_fact(self.home, SHOE, 2)
+        add_fact(self.home, LOCKER, 2)
         code, data = self.doctor()
         self.assertEqual(code, 0)
         self.assertEqual(data["warn"], ["negatives:x1"])
@@ -401,7 +401,7 @@ class Doctor(unittest.TestCase):
         code, data = self.doctor()
         self.assertEqual(code, 0, data)
         self.assertEqual(data["warn"], ["recall:false_positives"])
-        self.assertIn("known precision defect", self.checks(data, "recall")["false_positives"]["text"])
+        self.assertIn("all of them are in the reference", self.checks(data, "recall")["false_positives"]["text"])
 
     def test_new_miss_or_unknown_false_positive_fails_recall(self):
         write_eval(self.home, code=1, regress=["a new miss, assoc_seeds: q7"], known=["x1"])
@@ -422,7 +422,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("recall:report", self.doctor()[1]["fail"])
 
     def test_negative_probe_that_surfaces_is_only_a_warning(self):
-        add_fact(self.home, SHOE, 2)
+        add_fact(self.home, LOCKER, 2)
         code, data = self.doctor()
         self.assertEqual(code, 0, data)
         self.assertEqual(data["warn"], ["negatives:x1"])
@@ -430,7 +430,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("fact fact:2", text)
         report = Path(data["report"]).read_text(encoding="utf-8")
         self.assertIn("fact fact:2", report)
-        self.assertNotIn("forty-three", text + report)          # record names only, no text of facts
+        self.assertNotIn("twelve", text + report)          # record names only, no text of facts
         self.assertNotIn(FACT, report)
 
     def test_integrity_codes(self):
