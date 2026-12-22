@@ -1,0 +1,32 @@
+# id	question	expectation (note:<stem> | fact:<id> | doc:<coll/path>;)	comment	type
+# The demonstration set of the invented lighthouse crew (world/).
+d01	who is the head keeper of the lighthouse	fact:2	plain fact	fact
+d02	who looks after the pumps	fact:3	plain fact	fact
+d03	where is the spare bulb stored	fact:7	plain fact	environment
+d04	how often does the main lamp flash	fact:6	plain fact	fact
+d05	on which day does the supply boat call	fact:8	updated: the earlier day must not be the answer	updated
+d06	when is the foghorn tested	fact:9	plain fact	temporal
+d07	what kind of log entries does Odile prefer	fact:10	preference in the facts	preference
+d08	when should nobody call Bram on the radio	fact:11	preference in the facts	preference
+d09	why did we decide on goats and not a cow	fact:12;note:goats-instead-of-a-cow	a fact and a note hold it: recall_all needs both	decision
+d10	how many litres does the cistern hold	fact:13	plain fact	environment
+d11	what is our radio call sign	fact:14	plain fact	environment
+d12	where does the boathouse key hang	fact:15	updated: an ended fact named another place	updated
+d13	how does Tamsin take her tea	fact:16	preference in the facts	preference
+d14	what is in the red drums	fact:17	plain fact	environment
+d15	which computer keeps the tide tables	fact:18	plain fact	environment
+d16	what do we polish the lens with	fact:20	plain fact	fact
+d17	can I take the rowing dinghy alone	fact:19	the rule says it in other words	fact
+d18	how long must the glass cool before the bulb is changed	note:bulb-change	a note	fact
+d19	what colour is the gallery railing painted now	note:gallery-grey-paint	updated: the retired red note must stay out	updated
+d20	when does the night watch sleep	note:quiet-hours	a note	temporal
+d21	what is wrong with the winch rope	doc:tasks/repair-the-winch.md	a task	fact
+d22	when was the cistern filter last cleaned	doc:tasks/clean-the-cistern.md	a task with a date	temporal
+d23	what goes on the list of winter stores	doc:tasks/order-winter-stores.md	a task	fact
+d24	what did the goats eat when they arrived	doc:journal/2031-03-14.md	a journal day	temporal
+d25	why did the generator stop at dawn	doc:journal/2031-04-02.md	a journal day	fact
+d26	which horn did we settle on after we compared them	doc:research/foghorn-replacement.md	research	decision
+d27	how many burrows are in the puffin colony	doc:research/puffins/	any document of a research folder	fact
+d28	after how many running hours is the oil changed	doc:system/generator.md	a system document	environment
+d29	what food makes our cook ill	fact:5	no shared word with the fact: a paraphrase the stub embedder cannot see	fact
+d30	who sheltered with us during the storm	doc:journal/2031-05-20.md	known miss: the entry says neither storm nor who	temporal

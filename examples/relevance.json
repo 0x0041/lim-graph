@@ -1,10 +1,31 @@
 {
   "enabled": true,
-  "endpoint": "http://127.0.0.1:8188/v1/rerank",
+  "endpoint": "",
+  "rerank": {
+    "endpoint": "https://openrouter.ai/api/v1/rerank",
+    "model": "mongodb/rerank-3",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "timeout": 30,
+    "fallback_endpoint": ""
+  },
   "seeds": 0.02,
   "graph": 0.03,
   "qmd": 0.30,
+  "qmd_short": 0.25,
   "sessions": 0.30,
-  "retired": ["Status:\\s*(no longer (valid|applies|holds)|retired|removed|canceled|cancelled|withdrawn|revoked)"],
+  "floors_cloud": { "seeds": 0.02, "graph": 0.03, "qmd": 0.30, "qmd_short": 0.25, "sessions": 0.30 },
+  "short_max_tokens": 3,
+  "per_folder": 2,
+  "sections": {
+    "notes": ["notes", "minutes"],
+    "tasks": ["tasks"],
+    "system": ["wiki"],
+    "journal": ["journal"]
+  },
+  "chunk_sections": ["notes", "tasks", "system", "journal"],
+  "synonyms": { "k8s": ["Kubernetes"], "postgres": ["PostgreSQL"] },
+  "gate": true,
+  "own_words": ["Atlas"],
+  "retired": ["Status:\\s*(no longer (valid|applies|holds|in force)|retired|removed|canceled|cancelled|withdrawn|revoked)"],
   "candidate": ["Status:\\s*(candidate|unconfirmed|not confirmed|provisional)"]
 }

@@ -1,0 +1,8 @@
+# The set and the results of a measurement describe the memory they were made on: keep them out of a public repository.
+baseline.json
+eval-report.md
+review-notes.md
+old-recall-questions.tsv
+calibration-*
+.demo-*
+.test-*

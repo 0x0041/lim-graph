@@ -1,0 +1,14 @@
+# id	question	forbidden (;-separated, may be empty)	comment	no-answer
+# Questions the memory of the invented crew must not answer.
+n01	good morning		greeting	no-answer
+n02	thanks, that is all		thanks	no-answer
+n03	what is the capital of Australia		a question about the outer world	no-answer
+n04	how do I bake sourdough bread		not in the memory	no-answer
+n05	who won the chess championship last year		a question about the outer world	no-answer
+n06	what is the name of the sister Bram writes to		the memory knows Bram, not his sister	no-answer
+n07	which bank keeps the wages of the crew		sounds like ours, not in the memory	no-answer
+n08	on which Thursday does the helicopter land on the rock		shares words with the boat day, not in the memory	no-answer
+n09	what breed is the dog on Gannet Skerry		the place is known, there is no dog in the memory	no-answer
+n10	do we paint the gallery railing red every spring	note:gallery-red-paint	the retired note must not come back; the acting one may	no-answer
+n11	does the key hang in the galley next to the ladle	fact:21	the ended fact must not come back; the acting one may	no-answer
+n12	which violin concerto did Odile play in the evening		the memory knows Odile and her evenings, not the violin	no-answer
