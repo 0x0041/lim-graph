@@ -5,12 +5,14 @@ and the measurement use (limgraph/relevance.py and limgraph/docs.py).
     lim-docs '<query>' [-c <collection>] [-n <5>] [--json]
 
 Candidates come from qmd search (BM25, --format json): the stemmed query expression (the core.py stemmer,
-"memory" → "memor*") in every collection, then every stem separately in the first one, in native order, up to
-20 — the same as the measurement's qmd channel. By default the collections are archive-notes and obsidian; -c
-sets others (repeatable). Every candidate is scored by the local reranker (query — the query text; document —
-title plus the first 600 characters, as in the measurement); candidates below the document floor of the common
-configuration (relevance.json in the lim-graph home, 0.30 by default) are dropped, the first n survivors stay
-in native order — the next one takes the freed place.
+"configured" → "configur*") in every collection, then every stem separately, in native order, up to 20. By default the
+collections are those of limgraph.docs.COLLECTIONS that the index holds; -c sets others (repeatable). Every candidate is scored by the
+configured reranker (query — the query text; document — title plus the first 600 characters); candidates below the
+document floor of the common configuration (relevance.json in the lim-graph directory of the Hermes home) are dropped,
+the first n survivors stay in native order — the next one takes the freed place. The vector search is not asked here.
+
+When the cloud is allowed (LIM_GRAPH_CLOUD=1, or "cloud": true in the JSON file of LIM_GRAPH_SETTINGS) and the key of the
+cloud reranker is in the environment, the query and these texts are sent to that service. It is off by default.
 
 The status of a note is a separate property, not relevance: a note with the marker "Status: retired" in its
 title and first 600 characters (or lying under a removed/ folder) never enters the results and never makes a
@@ -20,9 +22,10 @@ are set in the same relevance.json (keys retired and candidate — regular expre
 
 Output without --json: title, collection and path, relevance score; when nothing survived —
 "NOTHING FOUND (below the floor <value>: <count>)". With --json — an object {query, status, floor, candidates,
-results: [{path, collection, title, relevance, status?}], retired: [{path, collection, title, relevance}], warning}.
+results, retired, warning, note}.
+
 Exit codes: 0 — done (including "NOTHING FOUND"); 2 — qmd unavailable or failed, or an empty query, or -n below
-1; 3 — reranker or qmd index unavailable: output without the cut, marked "filter unavailable".
+1, or unreadable settings; 3 — no reranker answered or the qmd index is unavailable: output without the cut, marked "filter unavailable".
 The qmd index is opened read-only. Standard library only; limgraph is loaded from the plugin root.
 """
 from __future__ import annotations
@@ -35,25 +38,26 @@ import sys
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent   # the plugin root: the same limgraph.docs and limgraph.relevance as the recall
-DEFAULT_COLLECTIONS = ("archive-notes", "obsidian")
 MARK_CANDIDATE = " — candidate, not confirmed"
 RETIRED_HEAD = "Retired notes (not counted as a hit):"
 OK, QMD_DOWN, FILTER_DOWN = 0, 2, 3
 
 if str(PLUGIN) not in sys.path:              # the plugin package: the same limgraph.docs and limgraph.relevance as the recall
     sys.path.insert(0, str(PLUGIN))
-from limgraph import docs as doclib, relevance  # noqa: E402
+from limgraph import core, docs as doclib, relevance  # noqa: E402
+
+DEFAULT_COLLECTIONS = tuple(doclib.COLLECTIONS)
 
 
 def item(path: str, title: str, score) -> dict:
     return {"path": path, "collection": path.partition("/")[0], "title": title, "relevance": score}
 
 
-def search(cli: list, query: str, collections: tuple, n: int, flt) -> dict:
+def search(cli: list, query: str, collections: tuple, n: int, flt, cloud=None) -> dict:
     """The whole path: BM25 candidates (limgraph.docs.candidates) → the reranker floor → the status of every survivor
     (relevance.split_status) → the top-n. Returns {status, floor, candidates, results, retired, warning}."""
-    pool = doclib.candidates(cli, query, collections)
-    out = {"status": None, "floor": flt.floors.get("qmd"), "candidates": len(pool), "results": [], "retired": [], "warning": None}
+    pool = doclib.candidates(cli, query, collections, cloud=cloud)
+    out = {"status": None, "floor": flt.floors.get("qmd"), "candidates": len(pool), "results": [], "retired": [], "warning": None, "note": None}
     try:
         texts = doclib.texts(pool)
     except doclib.IndexUnavailable as e:
@@ -62,7 +66,8 @@ def search(cli: list, query: str, collections: tuple, n: int, flt) -> dict:
         return out
     titles = {p: (t or texts[p].partition("\n")[0]) for p, t in pool.items()}   # the title of the hit, else of the index
     res = flt.apply(query, {"seeds": [], "results": list(pool)}, lambda _: "doc", texts.get, {"seeds": 0, "results": n, "sessions": 0})
-    out.update(status=res["status"], warning=res["warning"])
+    out.update(status=res["status"], warning=res["warning"], note=res.get("note"),
+               floor=(res.get("floors") or flt.floors).get("qmd"))        # the floors of the reranker that answered
     if res["status"] == "unavailable":                     # the native cut, nothing dropped, relevance None
         out["warning"] = "filter unavailable: " + res["warning"]
     kept, retired, statuses = relevance.split_status(res["results"], texts.get, lambda p: p, flt.markers)
@@ -89,8 +94,15 @@ def main(argv=None) -> int:
         print("lim-docs: -n must be at least 1", file=sys.stderr)
         return QMD_DOWN
     try:
-        res = search(shlex.split(os.environ.get("LIM_QMD_CLI") or "qmd"), a.query, tuple(a.collection or DEFAULT_COLLECTIONS),
-                     a.n, relevance.RelevanceFilter())
+        cloud = core.env_settings().get("cloud")         # the consent; not there — LIM_GRAPH_CLOUD
+    except (OSError, ValueError) as e:
+        print(f"lim-docs: the settings of LIM_GRAPH_SETTINGS cannot be read: {e}", file=sys.stderr)
+        return QMD_DOWN
+    try:
+        # without -c a default collection the index does not hold is skipped; a collection named by hand is always asked
+        collections = tuple(a.collection or doclib.indexed(DEFAULT_COLLECTIONS) or DEFAULT_COLLECTIONS)
+        res = search(shlex.split(os.environ.get("LIM_QMD_CLI") or "qmd"), a.query, collections,
+                     a.n, relevance.RelevanceFilter(cloud=cloud), cloud)
     except (doclib.QmdUnavailable, OSError) as e:
         print(f"lim-docs: {e}", file=sys.stderr)
         return QMD_DOWN
@@ -118,6 +130,8 @@ def main(argv=None) -> int:
             print(f"WARNING: {res['warning']}")
         elif res["status"] == "off":
             print("WARNING: the floor is off in relevance.json — output without the cut")
+        if res["note"]:
+            print(f"NOTE: {res['note']}")
     return FILTER_DOWN if res["status"] == "unavailable" else OK
 
 
