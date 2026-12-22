@@ -1,0 +1,315 @@
+{
+ "about": "An invented lighthouse crew. No person, place, boat or date here is real.",
+ "entities": [
+  {
+   "name": "Gannet Skerry",
+   "aliases": [
+    "the rock"
+   ]
+  },
+  {
+   "name": "Odile",
+   "aliases": []
+  },
+  {
+   "name": "Bram",
+   "aliases": []
+  },
+  {
+   "name": "Tamsin",
+   "aliases": []
+  },
+  {
+   "name": "Wick",
+   "aliases": []
+  },
+  {
+   "name": "Plover",
+   "aliases": [
+    "supply boat"
+   ]
+  },
+  {
+   "name": "Cormorant",
+   "aliases": [
+    "workshop computer"
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "id": 1,
+   "content": "The lighthouse on Gannet Skerry is run by a crew of four: Odile, Bram, Tamsin and Wick.",
+   "entities": [
+    "Gannet Skerry",
+    "Odile",
+    "Bram",
+    "Tamsin",
+    "Wick"
+   ],
+   "origin": "said",
+   "from": "2031-03-01",
+   "status": "current",
+   "session": "s-arrival",
+   "recorded": "2031-03-01 18:01:30"
+  },
+  {
+   "id": 2,
+   "content": "Odile is the head keeper and signs the log every evening.",
+   "entities": [
+    "Odile"
+   ],
+   "origin": "said",
+   "from": "2031-03-02",
+   "status": "current",
+   "session": "s-arrival",
+   "recorded": "2031-03-01 18:02:30"
+  },
+  {
+   "id": 3,
+   "content": "Bram looks after the generator and the pumps.",
+   "entities": [
+    "Bram"
+   ],
+   "origin": "said",
+   "from": "2031-03-03",
+   "status": "current"
+  },
+  {
+   "id": 4,
+   "content": "Tamsin counts the birds and writes the migration tables.",
+   "entities": [
+    "Tamsin"
+   ],
+   "origin": "said",
+   "from": "2031-03-04",
+   "status": "current"
+  },
+  {
+   "id": 5,
+   "content": "Wick does the cooking and is allergic to shellfish.",
+   "entities": [
+    "Wick"
+   ],
+   "origin": "said",
+   "from": "2031-03-05",
+   "status": "current",
+   "session": "s-galley",
+   "recorded": "2031-03-05 19:01:30"
+  },
+  {
+   "id": 6,
+   "content": "The main lamp flashes white twice every fifteen seconds.",
+   "entities": [],
+   "origin": "confirmed",
+   "from": "2031-03-06",
+   "status": "current"
+  },
+  {
+   "id": 7,
+   "content": "The spare bulb for the main lamp is stored in the oak chest under the spiral stairs.",
+   "entities": [],
+   "origin": "said",
+   "from": "2031-03-07",
+   "status": "current"
+  },
+  {
+   "id": 8,
+   "content": "The supply boat Plover calls on the second Thursday of the month.",
+   "entities": [
+    "Plover"
+   ],
+   "origin": "said",
+   "from": "2031-04-10",
+   "status": "current",
+   "session": "s-boat",
+   "earlier": "The supply boat Plover calls on the first Monday of the month.",
+   "recorded": "2031-04-10 09:01:30"
+  },
+  {
+   "id": 9,
+   "content": "The foghorn is tested every Wednesday at noon.",
+   "entities": [],
+   "origin": "said",
+   "from": "2031-03-09",
+   "status": "current"
+  },
+  {
+   "id": 10,
+   "content": "Odile prefers short log entries without adjectives.",
+   "entities": [
+    "Odile"
+   ],
+   "origin": "said",
+   "from": "2031-03-10",
+   "status": "current"
+  },
+  {
+   "id": 11,
+   "content": "Bram dislikes being called on the radio during supper.",
+   "entities": [
+    "Bram"
+   ],
+   "origin": "said",
+   "from": "2031-03-11",
+   "status": "current",
+   "session": "s-galley",
+   "recorded": "2031-03-05 19:03:30"
+  },
+  {
+   "id": 12,
+   "content": "The crew decided to keep two goats for milk instead of a cow.",
+   "entities": [],
+   "origin": "confirmed",
+   "from": "2031-03-12",
+   "status": "current"
+  },
+  {
+   "id": 13,
+   "content": "The rainwater cistern holds nine thousand litres.",
+   "entities": [],
+   "origin": "confirmed",
+   "from": "2031-03-13",
+   "status": "current"
+  },
+  {
+   "id": 14,
+   "content": "The radio call sign of the station is Skerry Four.",
+   "entities": [
+    "Gannet Skerry"
+   ],
+   "origin": "said",
+   "from": "2031-03-14",
+   "status": "current"
+  },
+  {
+   "id": 15,
+   "content": "The boathouse key hangs behind the barometer.",
+   "entities": [],
+   "origin": "said",
+   "from": "2031-03-15",
+   "status": "current"
+  },
+  {
+   "id": 16,
+   "content": "Tamsin drinks strong tea without sugar.",
+   "entities": [
+    "Tamsin"
+   ],
+   "origin": "said",
+   "from": "2031-03-16",
+   "status": "current",
+   "session": "s-galley",
+   "recorded": "2031-03-05 19:02:30"
+  },
+  {
+   "id": 17,
+   "content": "Blue drums hold fuel for the generator, red drums hold paraffin for the stove.",
+   "entities": [],
+   "origin": "confirmed",
+   "from": "2031-03-17",
+   "status": "current"
+  },
+  {
+   "id": 18,
+   "content": "The workshop computer is called Cormorant and keeps the tide tables.",
+   "entities": [
+    "Cormorant"
+   ],
+   "origin": "said",
+   "from": "2031-03-18",
+   "status": "current"
+  },
+  {
+   "id": 19,
+   "content": "The rowing dinghy may be used only by two people together.",
+   "entities": [],
+   "origin": "said",
+   "from": "2031-03-19",
+   "status": "current"
+  },
+  {
+   "id": 20,
+   "content": "The lens is polished with vinegar and a linen cloth, never with soap.",
+   "entities": [],
+   "origin": "inferred",
+   "from": "2031-03-20",
+   "status": "current"
+  },
+  {
+   "id": 21,
+   "content": "The boathouse key hangs in the galley next to the ladle.",
+   "entities": [],
+   "origin": "said",
+   "from": "2031-02-20",
+   "status": "ended"
+  }
+ ],
+ "sessions": [
+  {
+   "id": "s-arrival",
+   "title": "First evening on the rock",
+   "started": "2031-03-01 18:00:00",
+   "messages": [
+    [
+     "user",
+     "We are four on Gannet Skerry: Odile, Bram, Tamsin and Wick. The lighthouse is ours until the autumn."
+    ],
+    [
+     "user",
+     "Odile is the head keeper, she signs the log every evening."
+    ],
+    [
+     "assistant",
+     "Recorded."
+    ],
+    [
+     "user",
+     "The stairs creak a little, nothing to do about it."
+    ]
+   ]
+  },
+  {
+   "id": "s-galley",
+   "title": "Supper talk",
+   "started": "2031-03-05 19:00:00",
+   "messages": [
+    [
+     "user",
+     "Wick is cooking tonight. No shellfish for him, he is allergic."
+    ],
+    [
+     "user",
+     "Tamsin wants her tea strong and without sugar."
+    ],
+    [
+     "user",
+     "And do not let anybody call Bram on the radio during supper."
+    ],
+    [
+     "assistant",
+     "Recorded."
+    ]
+   ]
+  },
+  {
+   "id": "s-boat",
+   "title": "New boat day",
+   "started": "2031-04-10 09:00:00",
+   "messages": [
+    [
+     "user",
+     "The Plover changed her day: the supply boat now calls on the second Thursday of the month."
+    ],
+    [
+     "assistant",
+     "Updated."
+    ],
+    [
+     "user",
+     "Somebody left the hatch open again."
+    ]
+   ]
+  }
+ ]
+}

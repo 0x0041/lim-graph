@@ -6,7 +6,7 @@ Columns: id, question, expectation (note:<stem> | fact:<id> | doc:<coll/path>;),
   (id, type, question, expect, comment, status). Its ``no-answer`` rows are skipped: negatives are written by hand
   in ``negatives.tsv``. Comments come from the source (column 5). The file is not shipped: it is the data of the
   set it was built from.
-- «known miss» is not carried over from the old set: those labels describe the previous stack.
+- «known miss» is not carried over from the old set: those labels describe the memory they were set on.
   A known miss is marked by hand in questions.tsv and is kept by id at every rebuild;
   eval.py reports every added mark as a regression.
 - The rebuild never changes a ``fact:N`` expectation silently: when the existing file and the new build
